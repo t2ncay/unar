@@ -16,6 +16,9 @@
   - [Container Architecture](#container-architecture)
     - [Alignment \& Endianness](#alignment--endianness)
     - [Chunk Layout](#chunk-layout)
+    - [Reference Stream Metrics](#reference-stream-metrics)
+  - [Lossless WAV Reconstruction](#lossless-wav-reconstruction)
+    - [Bit-Exact Verification](#bit-exact-verification)
   - [Building \& Usage](#building--usage)
   - [Roadmap](#roadmap)
   - [License](#license)
@@ -41,7 +44,7 @@
 
 ### Chunk Layout
 
-````text
+```text
 +-------------------------------------------------------------------+
 | File Header (0x00 - 0x1F)                                         |
 +-------------------------------------------------------------------+
@@ -51,6 +54,8 @@
 +-------------------------------------------------------------------+
 | INDX Chunk  (0x02929D60)    Frame / byte-offset seek index        |
 +-------------------------------------------------------------------+
+```
+
 | Chunk ID | Example Offset | Purpose                                                                                                  |
 | -------- | -------------- | -------------------------------------------------------------------------------------------------------- |
 | `META`   | `0x20`         | Stream descriptor: sample rate, channel count, source bit depth, total frame count.                      |
@@ -77,15 +82,14 @@ Verified against a reference stereo 24-bit / 44.1 kHz stream:
 Because `PCMA` stores uncompressed samples verbatim, reconstructing a standard RIFF/WAVE file from `.unar` is **100% lossless** (bit-for-bit identical):
 
 1. **Standard 24-bit PCM WAV (Matches Original Size)**
+   - Extract the 3 significant bytes from each 32-bit slot in `PCMA` (preserving signed little-endian order).
+   - Write a 44-byte RIFF/WAVE header with:
+   - `AudioFormat = 1` (PCM)
+   - `BitsPerSample = 24`
+   - `BlockAlign = 6` (`2 ch × 3 bytes`)
+   - `ByteRate = 264,600` (`44100 × 6`)
 
-- Extract the 3 significant bytes from each 32-bit slot in `PCMA` (preserving signed little-endian order).
-- Write a 44-byte RIFF/WAVE header with:
-- `AudioFormat = 1` (PCM)
-- `BitsPerSample = 24`
-- `BlockAlign = 6` (`2 ch × 3 bytes`)
-- `ByteRate = 264,600` (`44100 × 6`)
-
-- **Data size:** `32,372,154` bytes (`32,372,198` bytes total with header).
+   - **Data size:** `32,372,154` bytes (`32,372,198` bytes total with header).
 
 2. **32-bit Integer PCM WAV (Zero Bit-Shifting)**
 
@@ -104,7 +108,7 @@ Confirm that the decoded PCM stream of the reconstructed WAV matches the origina
 ffmpeg -i original.wav -f hash -hash md5 -
 ffmpeg -i rebuilt.wav  -f hash -hash md5 -
 
-````
+```
 
 Identical MD5 hashes guarantee a lossless round-trip.
 
